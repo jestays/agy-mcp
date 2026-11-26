@@ -15,6 +15,13 @@ export interface Config {
   maxDiffChars: number;
   defaultModel?: string;
   defaultEffort?: Effort;
+  dbusProxyPatched: boolean;
+}
+
+function flag(name: string, raw: string | undefined): boolean {
+  if (raw === undefined || raw === "" || raw === "0" || raw === "false") return false;
+  if (raw === "1" || raw === "true") return true;
+  throw new Error(`${name} must be 1, true, 0 or false, got "${raw}".`);
 }
 
 type Env = Record<string, string | undefined>;
@@ -69,5 +76,6 @@ export function loadConfig(env: Env = process.env, host: HostDefaults = { sessio
     maxDiffChars: positiveInt("AGY_MCP_MAX_DIFF_CHARS", env.AGY_MCP_MAX_DIFF_CHARS, 60_000),
     defaultModel: env.AGY_MCP_MODEL || undefined,
     defaultEffort: effort(env.AGY_MCP_EFFORT),
+    dbusProxyPatched: flag("AGY_MCP_DBUS_PROXY_PATCHED", env.AGY_MCP_DBUS_PROXY_PATCHED),
   };
 }

@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdtempSync, rmSync, statSync, writeFileSync } f
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { SECRETS_SERVICE, startDbusProxy } from "../src/dbus-proxy.js";
+import { proxyVersionIsPatched, SECRETS_SERVICE, startDbusProxy } from "../src/dbus-proxy.js";
 
 function fakeProxy(body: string[]) {
   const dir = mkdtempSync(join(tmpdir(), "agy-mcp-fakeproxy-"));
@@ -16,6 +16,18 @@ function fakeProxy(body: string[]) {
 const PROXY = "/usr/bin/xdg-dbus-proxy";
 const BUS = process.env.DBUS_SESSION_BUS_ADDRESS;
 const live = existsSync(PROXY) && Boolean(BUS);
+
+describe("proxyVersionIsPatched", () => {
+  it("accepts 0.1.9 and newer and rejects older or unknown versions", () => {
+    expect(proxyVersionIsPatched("xdg-dbus-proxy 0.1.9\n")).toBe(true);
+    expect(proxyVersionIsPatched("xdg-dbus-proxy 0.1.12")).toBe(true);
+    expect(proxyVersionIsPatched("xdg-dbus-proxy 0.2.0")).toBe(true);
+    expect(proxyVersionIsPatched("xdg-dbus-proxy 1.0")).toBe(true);
+    expect(proxyVersionIsPatched("xdg-dbus-proxy 0.1.8")).toBe(false);
+    expect(proxyVersionIsPatched("xdg-dbus-proxy 0.1.5")).toBe(false);
+    expect(proxyVersionIsPatched("unknown")).toBe(false);
+  });
+});
 
 describe("startDbusProxy", () => {
   it("fails with the proxy's error instead of hanging when the proxy cannot start", async () => {

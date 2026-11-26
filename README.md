@@ -50,7 +50,7 @@ agy reads its sign-in from the Secret Service keyring, which is why the filtered
 
 - **Network is shared.** agy can reach the internet, services listening on `localhost`, and the host's abstract unix sockets (for example X11 or remote-desktop agents). With commands denied it has no tool to use them beyond its own API calls.
 - **Keyring.** The proxy lets the agy process call any Secret Service method, so it can read, create, change and delete secrets in every unlocked keyring collection. That is the agy binary itself, not something the model can drive while commands are denied.
-- **xdg-dbus-proxy version.** The D-Bus filter is only as strong as the proxy. Before 0.1.9, upstream lists filter bypasses (CVE-2026-93676 in 0.1.8, CVE-2026-94422 in 0.1.9) that would let code running inside the sandbox reach services other than `org.freedesktop.secrets`. agy's terminal commands are denied, so this needs another way to run code inside the sandbox first, but keep the proxy patched.
+- **xdg-dbus-proxy version.** The D-Bus filter is only as strong as the proxy. Before 0.1.9, upstream lists filter bypasses (CVE-2026-93676 in 0.1.8, CVE-2026-94422 in 0.1.9) that would let code running inside the sandbox reach services other than `org.freedesktop.secrets`. agy's terminal commands are denied, so this needs another way to run code inside the sandbox first, but keep the proxy patched. agy-mcp still runs with an older proxy, and every result starts with a warning naming its version; set `AGY_MCP_DBUS_PROXY_PATCHED=1` if your distribution backported both fixes without raising the version.
 - **Session bus address.** Because the network namespace is shared, a session bus on an abstract socket (`unix:abstract=…`) or on TCP would be reachable without the proxy, so agy-mcp only runs when every entry of the address is `unix:path=…`, the usual systemd setup.
 - **Other agy files.** Files agy may read as global instructions, such as `~/.gemini/GEMINI.md` or skills and workflows under `~/.gemini/config`, stay writable inside a task and persist into its follow-ups. Writing them needs code execution inside the sandbox, and they never leave the task's own home.
 - **Code in the worktree is untrusted.** Read the diff before running tests or builds from the worktree: they run with your permissions, outside the sandbox. Embedded git repositories that agy creates are excluded from the diff and listed separately; git is never run inside them.
@@ -102,6 +102,7 @@ Long tasks can take several minutes. If your MCP client cuts tool calls short, r
 | `AGY_MCP_EFFORT` | agy default | Default effort. |
 | `AGY_MCP_BWRAP_PATH` | `/usr/bin/bwrap` | bubblewrap binary. |
 | `AGY_MCP_DBUS_PROXY_PATH` | `/usr/bin/xdg-dbus-proxy` | D-Bus proxy binary. |
+| `AGY_MCP_DBUS_PROXY_PATCHED` | `0` | Set to `1` to silence the warning for an xdg-dbus-proxy older than 0.1.9 that your distribution patched for CVE-2026-93676 and CVE-2026-94422. |
 | `DBUS_SESSION_BUS_ADDRESS` | `/run/user/<uid>/bus` if it exists | Session bus the proxy connects to. |
 
 ## Review workflow

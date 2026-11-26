@@ -1,10 +1,42 @@
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Duplex } from "node:stream";
+import { promisify } from "node:util";
+
+const execFileAsync = promisify(execFile);
 
 export const SECRETS_SERVICE = "org.freedesktop.secrets";
+
+const FIRST_PATCHED_VERSION = [0, 1, 9];
+
+export function proxyVersionIsPatched(versionOutput: string): boolean {
+  const match = /xdg-dbus-proxy (\d+)\.(\d+)(?:\.(\d+))?/.exec(versionOutput);
+  if (!match) return false;
+  const version = [Number(match[1]), Number(match[2]), Number(match[3] ?? 0)];
+  for (let i = 0; i < FIRST_PATCHED_VERSION.length; i++) {
+    if (version[i] !== FIRST_PATCHED_VERSION[i]) return version[i] > FIRST_PATCHED_VERSION[i];
+  }
+  return true;
+}
+
+export async function proxyVersionWarning(proxyPath: string): Promise<string | undefined> {
+  let reported = "";
+  try {
+    const { stdout } = await execFileAsync(proxyPath, ["--version"], { encoding: "utf8", timeout: 10_000 });
+    reported = stdout.trim();
+  } catch {
+    reported = "";
+  }
+  if (proxyVersionIsPatched(reported)) return undefined;
+  return (
+    `${reported || "xdg-dbus-proxy (unknown version)"} predates 0.1.9, which fixes the D-Bus filter bypasses ` +
+    "CVE-2026-93676 and CVE-2026-94422: code running inside the sandbox could reach services other than " +
+    "org.freedesktop.secrets. Update xdg-dbus-proxy, or set AGY_MCP_DBUS_PROXY_PATCHED=1 if your distribution " +
+    "backported both fixes."
+  );
+}
 
 const MAX_STDERR_CHARS = 16 * 1024;
 

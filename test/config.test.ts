@@ -20,6 +20,13 @@ describe("loadConfig", () => {
     });
     expect(cfg.defaultModel).toBeUndefined();
     expect(cfg.defaultEffort).toBeUndefined();
+    expect(cfg.dbusProxyPatched).toBe(false);
+  });
+
+  it("lets the user declare a distribution-patched xdg-dbus-proxy", () => {
+    expect(loadConfig({ HOME: "/h", AGY_MCP_DBUS_PROXY_PATCHED: "1" }).dbusProxyPatched).toBe(true);
+    expect(loadConfig({ HOME: "/h", AGY_MCP_DBUS_PROXY_PATCHED: "0" }).dbusProxyPatched).toBe(false);
+    expect(() => loadConfig({ HOME: "/h", AGY_MCP_DBUS_PROXY_PATCHED: "maybe" })).toThrow(/AGY_MCP_DBUS_PROXY_PATCHED/);
   });
 
   it("reads overrides, XDG_STATE_HOME and roots separated by colons or commas", () => {

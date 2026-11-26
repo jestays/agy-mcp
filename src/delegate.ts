@@ -4,7 +4,7 @@ import { userInfo } from "node:os";
 import { join } from "node:path";
 import { buildAgyArgs, buildBrief, parseEnvelope, validateAgyOptions, type AgyResult, type Effort } from "./agy.js";
 import type { Config } from "./config.js";
-import { startDbusProxy, type DbusProxy, type DbusProxyOptions } from "./dbus-proxy.js";
+import { proxyVersionWarning, startDbusProxy, type DbusProxy, type DbusProxyOptions } from "./dbus-proxy.js";
 import { runProcess, type ProcessResult } from "./process.js";
 import { assertBwrapUsable, bwrapArgs, hostRootLayout, type SandboxSpec } from "./sandbox.js";
 import { TaskStore, type TaskRecord } from "./tasks.js";
@@ -44,6 +44,7 @@ export interface TaskOutcome {
   agy?: AgyResult;
   error?: string;
   stderrTail: string;
+  warnings: string[];
   changes: Changes;
 }
 
@@ -104,6 +105,7 @@ export class Delegator {
   private readonly activeRuns = new Set<Promise<unknown>>();
   private sandboxChecked = false;
   private closing = false;
+  private warnings?: string[];
 
   constructor(
     private readonly cfg: Config,
@@ -223,6 +225,11 @@ export class Delegator {
     if (!existsSync(this.cfg.dbusProxyPath)) {
       throw new Error(`xdg-dbus-proxy was not found at ${this.cfg.dbusProxyPath}. agy-mcp refuses to run agy without it.`);
     }
+    if (this.warnings === undefined) {
+      const proxyWarning = this.cfg.dbusProxyPatched ? undefined : await proxyVersionWarning(this.cfg.dbusProxyPath);
+      this.warnings = proxyWarning ? [proxyWarning] : [];
+      for (const warning of this.warnings) console.error(`[agy-mcp] warning: ${warning}`);
+    }
     await realpath(this.cfg.agyPath);
   }
 
@@ -320,7 +327,14 @@ export class Delegator {
       };
       await this.store.save(updated);
       const changes = await collectChanges(updated.worktreePath, updated.baseCommit, this.cfg.maxDiffChars);
-      return { task: updated, agy, error, stderrTail: result.stderr.slice(-4000), changes };
+      return {
+        task: updated,
+        agy,
+        error,
+        stderrTail: result.stderr.slice(-4000),
+        warnings: [...(this.warnings ?? [])],
+        changes,
+      };
     } catch (err) {
       const message = (err as Error).message;
       if (!started) throw new RunError(message, false);

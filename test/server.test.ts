@@ -28,6 +28,7 @@ const outcome: TaskOutcome = {
     deniedActions: [{ action: "command", displayName: "Bash" }],
   },
   stderrTail: "",
+  warnings: [],
   changes: {
     files: [{ status: "M", path: "README.md" }],
     ignored: [".env"],
@@ -62,6 +63,12 @@ describe("formatOutcome", () => {
     expect(text).toMatch(/embedded git repositories .*: vendor\/lib/);
     expect(text).toContain("+edited");
     expect(text).toMatch(/agy_cleanup/);
+    expect(text).not.toMatch(/warning:/);
+  });
+
+  it("puts warnings at the top of the result", () => {
+    const text = formatOutcome({ ...outcome, warnings: ["xdg-dbus-proxy 0.1.7 is unpatched"] });
+    expect(text.split("\n")[0]).toBe("warning: xdg-dbus-proxy 0.1.7 is unpatched");
   });
 });
 

@@ -62,6 +62,7 @@ beforeEach(() => {
     agyPath: join(home, ".local", "bin", "agy"),
     bwrapPath: BWRAP,
     dbusProxyPath: "/usr/bin/xdg-dbus-proxy",
+    dbusProxyPatched: false,
     busAddress: "unix:path=/nonexistent",
     stateDir: join(home, ".local", "state", "agy-mcp"),
     allowedRoots: [join(root, "allowed")],
@@ -282,6 +283,37 @@ describe.skipIf(!hasBwrap)("Delegator agy home isolation", () => {
     expect(existsSync(join(home, ".gemini", "antigravity-cli", "conv.db"))).toBe(false);
     expect(taskGemini(first.task.id)).not.toBe(taskGemini(second.task.id));
     expect(existsSync(join(taskGemini(second.task.id), "antigravity-cli", "conv.db"))).toBe(true);
+  });
+});
+
+describe.skipIf(!hasBwrap)("Delegator xdg-dbus-proxy version warning", () => {
+  function proxyReporting(version: string): string {
+    const path = join(root, `proxy-${version}`);
+    writeFileSync(path, `#!/bin/sh\necho "xdg-dbus-proxy ${version}"\n`);
+    chmodSync(path, 0o755);
+    return path;
+  }
+
+  it("warns in every result when the proxy is older than 0.1.9, unless declared patched", async () => {
+    writeFakeAgy(`echo '${OK_JSON}'`);
+    const old = proxyReporting("0.1.7");
+
+    const warned = await new Delegator({ ...cfg, dbusProxyPath: old }, { startDbusProxy: fakeProxy().start }).startTask({
+      repo,
+      task: "x",
+    });
+    const current = await new Delegator(
+      { ...cfg, dbusProxyPath: proxyReporting("0.1.9") },
+      { startDbusProxy: fakeProxy().start },
+    ).startTask({ repo, task: "x" });
+    const declared = await new Delegator(
+      { ...cfg, dbusProxyPath: old, dbusProxyPatched: true },
+      { startDbusProxy: fakeProxy().start },
+    ).startTask({ repo, task: "x" });
+
+    expect(warned.warnings).toEqual([expect.stringMatching(/0\.1\.7.*CVE-2026-93676.*CVE-2026-94422.*AGY_MCP_DBUS_PROXY_PATCHED/s)]);
+    expect(current.warnings).toEqual([]);
+    expect(declared.warnings).toEqual([]);
   });
 });
 

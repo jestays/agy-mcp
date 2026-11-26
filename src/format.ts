@@ -3,6 +3,7 @@ import type { TaskOutcome } from "./delegate.js";
 export function formatOutcome(outcome: TaskOutcome): string {
   const { task, agy, error, changes } = outcome;
   const lines = [
+    ...outcome.warnings.map((warning) => `warning: ${warning}`),
     `task_id: ${task.id}`,
     `branch: ${task.branch}`,
     `worktree: ${task.worktreePath}`,
