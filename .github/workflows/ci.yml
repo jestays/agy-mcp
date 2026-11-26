@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install sandbox tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap xdg-dbus-proxy dbus
+
+      - name: Allow unprivileged user namespaces for bubblewrap
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm typecheck
+
+      - name: Test with a private session bus
+        env:
+          AGY_MCP_REQUIRE_SANDBOX: "1"
+        run: |
+          bus="$RUNNER_TEMP/session-bus"
+          dbus-daemon --session --address="unix:path=$bus" --fork
+          export DBUS_SESSION_BUS_ADDRESS="unix:path=$bus"
+          pnpm test
+
+      - run: pnpm build

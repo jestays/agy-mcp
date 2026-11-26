@@ -1,0 +1,55 @@
+{
+  "name": "@jestay/agy-mcp",
+  "version": "0.1.0",
+  "description": "MCP server that delegates coding tasks to the Antigravity CLI (agy) inside a bubblewrap sandbox and an isolated git worktree",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "agy-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsx src/index.ts",
+    "start": "node dist/index.js",
+    "test": "vitest run",
+    "test:live": "pnpm build && AGY_MCP_LIVE=1 vitest run test/e2e.live.test.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jestays/agy-mcp.git"
+  },
+  "homepage": "https://github.com/jestays/agy-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/jestays/agy-mcp/issues"
+  },
+  "keywords": [
+    "mcp",
+    "antigravity",
+    "agy",
+    "gemini",
+    "bubblewrap"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "os": [
+    "linux"
+  ],
+  "packageManager": "pnpm@11.20.0",
+  "author": "jestays",
+  "license": "ISC",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.10",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
