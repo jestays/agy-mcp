@@ -57,12 +57,18 @@ describe("startDbusProxy", () => {
     try {
       expect(existsSync(proxy.socketPath)).toBe(true);
       expect(statSync(dirname(proxy.socketPath)).mode & 0o077).toBe(0);
-      const names = execFileSync("busctl", ["--address", `unix:path=${proxy.socketPath}`, "--no-pager", "--no-legend", "list"], {
-        encoding: "utf8",
-      })
-        .split("\n")
-        .map((line) => line.split(/\s+/)[0])
-        .filter((name) => name && !name.startsWith(":"));
+      const reply = execFileSync(
+        "dbus-send",
+        [
+          `--bus=unix:path=${proxy.socketPath}`,
+          "--print-reply",
+          "--dest=org.freedesktop.DBus",
+          "/org/freedesktop/DBus",
+          "org.freedesktop.DBus.ListNames",
+        ],
+        { encoding: "utf8" },
+      );
+      const names = [...reply.matchAll(/string "([^"]+)"/g)].map((m) => m[1]).filter((name) => !name.startsWith(":"));
       expect(names).toContain("org.freedesktop.DBus");
       expect(names.filter((name) => name !== "org.freedesktop.DBus" && name !== SECRETS_SERVICE)).toEqual([]);
     } finally {
