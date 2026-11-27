@@ -19,7 +19,7 @@ agy-mcp is an independent project. It is not affiliated with or endorsed by Goog
 | `agy_follow_up` | Continues the same agy conversation in the same worktree and returns the cumulative diff. |
 | `agy_cleanup` | Removes the worktree, the task's agy home and the task record. Keeps the branch unless `delete_branch` is true. |
 
-`agy_task` and `agy_follow_up` accept an optional `model` (any id from `agy models`) and `effort` (`low`, `medium`, `high`, `xhigh`, `max`).
+`agy_task` and `agy_follow_up` accept an optional `model` (any id from `agy models`) and `effort` (`low`, `medium`, `high`, `xhigh`, `max`). agy model ids end in their effort level, and agy rejects `--effort` next to such an id (`--model gemini-4-neon-medium conflicts with --effort=high`), so `effort` selects that model's variant instead: `effort: high` with `gemini-4-neon-medium` runs `gemini-4-neon-high`. A model id without a level gets `--effort` as is.
 
 ## What agy can and cannot do
 
@@ -99,7 +99,7 @@ Long tasks can take several minutes. If your MCP client cuts tool calls short, r
 | `AGY_MCP_TIMEOUT_SEC` | `1800` | agy `--print-timeout` per run. |
 | `AGY_MCP_MAX_DIFF_CHARS` | `60000` | Diff size returned before it is truncated. |
 | `AGY_MCP_MODEL` | agy default | Default model for new tasks. |
-| `AGY_MCP_EFFORT` | agy default | Default effort. |
+| `AGY_MCP_EFFORT` | agy default | Default effort. It does not change the level of a `model` passed in the call. |
 | `AGY_MCP_BWRAP_PATH` | `/usr/bin/bwrap` | bubblewrap binary. |
 | `AGY_MCP_DBUS_PROXY_PATH` | `/usr/bin/xdg-dbus-proxy` | D-Bus proxy binary. |
 | `AGY_MCP_DBUS_PROXY_PATCHED` | `0` | Set to `1` to silence the warning for an xdg-dbus-proxy older than 0.1.9 that your distribution patched for CVE-2026-93676 and CVE-2026-94422. |

@@ -55,6 +55,16 @@ export function validateAgyOptions(opts: { model?: string; effort?: string; conv
   }
 }
 
+export function modelEffort(model: string | undefined): Effort | undefined {
+  return model === undefined ? undefined : EFFORTS.find((level) => model.endsWith(`-${level}`));
+}
+
+export function selectModel(model: string | undefined, effort: Effort | undefined): { model?: string; effort?: Effort } {
+  const level = modelEffort(model);
+  if (model === undefined || level === undefined) return { model, effort };
+  return { model: effort ? `${model.slice(0, -level.length)}${effort}` : model };
+}
+
 export function buildAgyArgs(opts: AgyArgsOptions): string[] {
   if (opts.prompt.startsWith("-")) throw new Error("The agy prompt must not start with '-'.");
   validateAgyOptions(opts);

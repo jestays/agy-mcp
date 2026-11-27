@@ -2,7 +2,16 @@ import { existsSync } from "node:fs";
 import { lstat, mkdir, realpath, rm, unlink, writeFile } from "node:fs/promises";
 import { userInfo } from "node:os";
 import { join } from "node:path";
-import { buildAgyArgs, buildBrief, parseEnvelope, validateAgyOptions, type AgyResult, type Effort } from "./agy.js";
+import {
+  buildAgyArgs,
+  buildBrief,
+  modelEffort,
+  parseEnvelope,
+  selectModel,
+  validateAgyOptions,
+  type AgyResult,
+  type Effort,
+} from "./agy.js";
 import type { Config } from "./config.js";
 import { proxyVersionWarning, startDbusProxy, type DbusProxy, type DbusProxyOptions } from "./dbus-proxy.js";
 import { runProcess, type ProcessResult } from "./process.js";
@@ -135,8 +144,8 @@ export class Delegator {
 
   private async doStartTask(input: StartTaskInput): Promise<TaskOutcome> {
     const repoRoot = await resolveRepo(input.repo, this.cfg.allowedRoots);
-    const model = input.model ?? this.cfg.defaultModel;
-    await this.preflight({ model, effort: input.effort ?? this.cfg.defaultEffort });
+    const { model, effort } = this.selectModel(input, this.cfg.defaultModel);
+    await this.preflight({ model, effort });
     const id = this.store.newId();
     const worktreePath = this.store.worktreePathFor(id);
     const branch = `agy/${id}`;
@@ -146,7 +155,7 @@ export class Delegator {
     try {
       await this.store.save(record);
       if (this.closing) throw new Error(SHUTTING_DOWN);
-      return await this.run(record, buildBrief(input.task, worktreePath, "task"), input.effort);
+      return await this.run(record, buildBrief(input.task, worktreePath, "task"), effort);
     } catch (err) {
       if (err instanceof RunError && err.agyStarted) throw err;
       throw await this.rollBack(record, err as Error);
@@ -186,9 +195,14 @@ export class Delegator {
 
   private async doFollowUp(input: FollowUpInput): Promise<TaskOutcome> {
     const record = await this.store.load(input.taskId);
-    const model = input.model ?? record.model;
-    await this.preflight({ model, effort: input.effort ?? this.cfg.defaultEffort });
-    return this.run({ ...record, model }, buildBrief(input.message, record.worktreePath, "follow_up"), input.effort);
+    const { model, effort } = this.selectModel(input, record.model);
+    await this.preflight({ model, effort });
+    return this.run({ ...record, model }, buildBrief(input.message, record.worktreePath, "follow_up"), effort);
+  }
+
+  private selectModel(input: { model?: string; effort?: Effort }, fallbackModel: string | undefined) {
+    const effort = input.effort ?? (modelEffort(input.model) ? undefined : this.cfg.defaultEffort);
+    return selectModel(input.model ?? fallbackModel, effort);
   }
 
   private async doCleanup(input: CleanupInput): Promise<void> {
@@ -290,7 +304,7 @@ export class Delegator {
         workspace: record.worktreePath,
         timeoutSec: this.cfg.timeoutSec,
         model: record.model,
-        effort: effort ?? this.cfg.defaultEffort,
+        effort,
         conversationId: record.conversationId,
       });
       const agyHome = await this.prepareAgyHome(record.id);

@@ -24,7 +24,12 @@ const model = z
   .string()
   .optional()
   .describe("agy model id, e.g. gemini-4-neon-medium. Run `agy models` to list them. Omit for the configured default.");
-const effort = z.enum(EFFORTS).optional().describe("Reasoning effort for this run.");
+const effort = z
+  .enum(EFFORTS)
+  .optional()
+  .describe(
+    "Reasoning effort for this run. For a model id that ends in a level it selects that model's variant: high with gemini-4-neon-medium runs gemini-4-neon-high.",
+  );
 
 export function createServer(delegator: DelegatorLike): McpServer {
   const server = new McpServer({ name: "agy-mcp", version: "0.1.0" });

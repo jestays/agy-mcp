@@ -109,6 +109,35 @@ describe.skipIf(!hasBwrap)("Delegator with a fake agy in the real sandbox", () =
     expect(second.changes.diff).toMatch(/\+edited\n\+edited/);
   });
 
+  it("runs the model variant for the requested effort instead of passing a conflicting --effort", async () => {
+    writeFakeAgy(`echo '${OK_JSON}'`);
+    const delegator = new Delegator({ ...cfg, defaultModel: "gemini-4-neon-medium" }, { startDbusProxy: fakeProxy().start });
+
+    const first = await delegator.startTask({ repo, task: "first", effort: "high" });
+
+    expect(lastArgs(first.task.id)).toEqual(expect.arrayContaining(["--model", "gemini-4-neon-high"]));
+    expect(lastArgs(first.task.id)).not.toContain("--effort");
+    expect(first.task.model).toBe("gemini-4-neon-high");
+
+    const second = await delegator.followUp({ taskId: first.task.id, message: "again", effort: "low" });
+
+    expect(lastArgs(first.task.id)).toEqual(expect.arrayContaining(["--model", "gemini-4-neon-low"]));
+    expect(lastArgs(first.task.id)).not.toContain("--effort");
+    expect(second.task.model).toBe("gemini-4-neon-low");
+  });
+
+  it("passes --effort for a model id without a level, and keeps a per-call model's level over AGY_MCP_EFFORT", async () => {
+    writeFakeAgy(`echo '${OK_JSON}'`);
+    const delegator = new Delegator({ ...cfg, defaultEffort: "low" }, { startDbusProxy: fakeProxy().start });
+
+    const plain = await delegator.startTask({ repo, task: "plain", model: "gemini-4-neon", effort: "high" });
+    expect(lastArgs(plain.task.id)).toEqual(expect.arrayContaining(["--model", "gemini-4-neon", "--effort", "high"]));
+
+    const leveled = await delegator.startTask({ repo, task: "leveled", model: "gemini-4-neon-high" });
+    expect(lastArgs(leveled.task.id)).toEqual(expect.arrayContaining(["--model", "gemini-4-neon-high"]));
+    expect(lastArgs(leveled.task.id)).not.toContain("--effort");
+  });
+
   it("keeps the saved conversation when a later run fails with an empty conversation id", async () => {
     writeFakeAgy(
       [
